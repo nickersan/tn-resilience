@@ -4,6 +4,7 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -26,6 +27,11 @@ import org.springframework.web.client.ResourceAccessException;
  * same member too often) and is passed on as it is, so the two must not be mistaken. A status that means something specific to one call is
  * translated where the call is made, before it gets here.
  *
+ * <p>A 503 is logged at WARN with a {@code reason}, and answered with no body, so a caller is told no reason. The reason never holds the URL
+ * that was called nor what the service answered with, as either can hold what a caller sent (an email address searched for, in a query):
+ * for a service that failed it is the status it answered, otherwise the client's message with every URI in it replaced by
+ * {@code [uri]}.
+ *
  * <p>It is not registered by the library, as a service that calls others may answer their failures its own way: a service that wants it
  * declares it as a bean.
  */
@@ -33,6 +39,11 @@ import org.springframework.web.client.ResourceAccessException;
 @RestControllerAdvice
 public class DownstreamErrorHandler
 {
+  static final String URI_REPLACEMENT = "[uri]";
+
+  // an absolute URI, to the first space or quote: Spring quotes the URL it names
+  private static final Pattern URI = Pattern.compile("\\b[A-Za-z][A-Za-z0-9+.-]*://[^\\s\"'<>]*");
+
   @ExceptionHandler(HttpClientErrorException.class)
   ResponseEntity<Void> downstreamRejected(HttpClientErrorException e)
   {
@@ -49,12 +60,23 @@ public class DownstreamErrorHandler
   @ExceptionHandler({HttpServerErrorException.class, ResourceAccessException.class})
   ResponseEntity<Void> downstreamUnavailable(RuntimeException e)
   {
-    log.warn("Downstream service unavailable", kv("reason", e.getMessage()));
+    log.warn("Downstream service unavailable", kv("reason", reason(e)));
 
     ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE);
     retryAfter(e).ifPresent(wait -> response.header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, wait.plusMillis(999).toSeconds()))));
 
     return response.build();
+  }
+
+  /**
+   * Why the service is unavailable, without the URL called or the body it answered with: Spring's message for a 5xx holds the body, and
+   * for an I/O error the URL called (without its query, though a cause's own message may name a URL whole).
+   */
+  static String reason(RuntimeException e)
+  {
+    if (e instanceof HttpServerErrorException server) return server.getStatusCode().value() + " " + server.getStatusText();
+
+    return e.getMessage() == null ? e.getClass().getName() : URI.matcher(e.getMessage()).replaceAll(URI_REPLACEMENT);
   }
 
   /** How long the protection of calls said to wait, or the service's own {@code Retry-After}. */

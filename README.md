@@ -59,3 +59,11 @@ Actuator only takes a body of JSON: `wget --header 'Content-Type: application/js
   call is made: nothing changes it while the service is idle, and reading the endpoint is not a call.
 - `failureRate` is a percentage, `null` until `minimum-number-of-calls` have been seen.
 - A service that calls no other answers `{"groups": {}}`. Groups are listed in the order they were created.
+
+## Answering a service's failure
+
+`DownstreamErrorHandler` (not registered by the library: a service that wants it declares it as a bean) answers a downstream 4xx with the same
+status, and a downstream 5xx, a service that cannot be reached or a call the protection refused with a 503, `Retry-After` where known, and no
+body. A 503 is logged at WARN with a `reason` that never holds the URL called nor the body answered, as either can hold what a caller sent (an
+email address in a query): for a 5xx it is the status (`500 Internal Server Error`), otherwise the client's message with every URI in it
+replaced by `[uri]`.
