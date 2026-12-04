@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.Duration;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,13 @@ class ResilienceSettingsTest
     assertEquals(Settings.BUILT_IN.rateLimitPeriod(), merged.rateLimitPeriod());
     assertEquals(5, merged.maxAttempts());
     assertEquals(Settings.BUILT_IN.retryWait(), merged.retryWait());
+  }
+
+  @Test
+  void shouldWaitFifteenSecondsForAnAnswerWhenNothingIsSet()
+  {
+    // a cold service on a busy machine took up to 9.5 seconds to answer its first call; 5 seconds turned it into a 503
+    assertEquals(Duration.ofSeconds(15), new ResilienceProperties(true, NOTHING, Map.of()).forGroup("any-service").readTimeout());
   }
 
   @Test

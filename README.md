@@ -17,10 +17,10 @@ tn:
   resilience:
     enabled: true            # default
     defaults:                # every group starts from these; omitted settings use the built-in values
-      read-timeout: 5s
+      read-timeout: 15s      # the built-in value: long enough for a service's first answer after it starts, on a busy machine
     groups:
       spot-service:          # the @ImportHttpServices group name
-        read-timeout: 10s
+        read-timeout: 30s
         max-concurrent-calls: 20
 ```
 

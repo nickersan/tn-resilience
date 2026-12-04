@@ -75,7 +75,9 @@ public record ResilienceProperties(
   {
     static final Settings BUILT_IN = new Settings(
       Duration.ofSeconds(2),
-      Duration.ofSeconds(5),
+      // long enough for a service's first answer after it starts, on a busy machine: a cold service answered in 1.3 seconds on a quiet
+      // one and in 6 to 9.5 on a loaded one, where 5 seconds turned a sign-in into a 503 (OKAY AT acceptance, 2026-12-04)
+      Duration.ofSeconds(15),
       50,
       20,
       10,
